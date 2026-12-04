@@ -1,0 +1,9 @@
+{
+  // Сервер и все тесты (Vitest запускается в Node).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["src/server/**/*.ts", "src/world/**/*.ts", "src/web/**/*.test.ts", "vite.config.ts"]
+}

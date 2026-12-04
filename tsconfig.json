@@ -1,0 +1,10 @@
+{
+  // Для редактора: видит весь проект сразу.
+  // Строгие границы слоёв проверяет `npm run typecheck` через tsconfig.{world,server,web}.json.
+  "extends": ["@vue/tsconfig/tsconfig.dom.json", "./tsconfig.base.json"],
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+}

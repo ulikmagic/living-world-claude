@@ -1,0 +1,70 @@
+import { buildingTypes } from '../content/buildingTypes'
+import { propTypes } from '../content/propTypes'
+import type { Size, Vec2 } from './geometry'
+import type { WorldContent } from '../content/types/world'
+import { buildGrid, findPath, isWalkable } from './map/pathfinding'
+import { placePosition } from './places'
+
+/** Проверяет контент мира. Возвращает список ошибок; пустой список — всё в порядке. */
+export function validateContent(content: WorldContent): string[] {
+  const errors: string[] = []
+  const { w, h } = content.size
+  if (content.ground.length !== h || content.ground.some((row) => row.length !== w)) {
+    errors.push(`Карта должна быть ${w}×${h}, все строки одной длины`)
+  }
+
+  // Здания и ориентиры делят одно пространство id — это «места» для маршрутов.
+  const placeIds = [...content.buildings.map((b) => b.id), ...content.landmarks.map((l) => l.id)]
+  const npcIds = content.npcs.map((n) => n.id)
+  for (const ids of [placeIds, npcIds]) {
+    const seen = new Set<string>()
+    for (const id of ids) {
+      if (seen.has(id)) errors.push(`Повторяющийся id: ${id}`)
+      seen.add(id)
+    }
+  }
+
+  // Здания и декор — в пределах карты, на траве и без наложений.
+  const occupied = new Map<string, string>()
+  const occupy = (label: string, pos: Vec2, size: Size) => {
+    for (let y = pos.y; y < pos.y + size.h; y++) {
+      for (let x = pos.x; x < pos.x + size.w; x++) {
+        if (x < 0 || y < 0 || x >= w || y >= h) {
+          errors.push(`${label} выходит за карту в (${x},${y})`)
+          return
+        }
+        if (content.ground[y]?.[x] === 'path') errors.push(`${label} стоит на дорожке в (${x},${y})`)
+        const other = occupied.get(`${x},${y}`)
+        if (other) errors.push(`${label} пересекается с «${other}» в (${x},${y})`)
+        occupied.set(`${x},${y}`, label)
+      }
+    }
+  }
+  for (const b of content.buildings) occupy(`здание ${b.id}`, b.pos, buildingTypes[b.type].size)
+  for (const p of content.props) occupy(`декор ${p.type} (${p.pos.x},${p.pos.y})`, p.pos, propTypes[p.type].size)
+
+  // К каждому месту можно подойти, и все места достижимы друг из друга.
+  const grid = buildGrid(content)
+  const reachable: Vec2[] = []
+  for (const id of placeIds) {
+    const pos = placePosition(content, id)
+    if (pos && isWalkable(grid, pos)) reachable.push(pos)
+    else errors.push(`К месту ${id} не подойти: тайл перед ним занят или за картой`)
+  }
+  const [first, ...rest] = reachable
+  if (first) {
+    for (const pos of rest) {
+      if (!findPath(grid, first, pos)) errors.push(`Место в (${pos.x},${pos.y}) недостижимо`)
+    }
+  }
+
+  // NPC ссылаются только на существующие места.
+  for (const npc of content.npcs) {
+    if (!placeIds.includes(npc.homeId)) errors.push(`У NPC ${npc.id} несуществующий дом ${npc.homeId}`)
+    if (npc.route.length === 0) errors.push(`У NPC ${npc.id} пустой маршрут`)
+    for (const step of npc.route) {
+      if (!placeIds.includes(step.place)) errors.push(`У NPC ${npc.id} в маршруте неизвестное место ${step.place}`)
+    }
+  }
+  return errors
+}

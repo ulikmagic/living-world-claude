@@ -1,0 +1,11 @@
+{
+  // Ядро мира: только ECMAScript, без DOM и Node.
+  // Обращение к window, process, fs или structuredClone здесь не скомпилируется — так граница слоя проверяется автоматически.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/world/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

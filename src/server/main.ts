@@ -1,0 +1,39 @@
+import { serve } from '@hono/node-server'
+import { village } from '../world/content/village'
+import { createContext } from '../world/core/engine'
+import { hydrate } from '../world/core/hydrate'
+import { validateContent } from '../world/core/validate'
+import { createApp } from './app'
+import { config } from './config'
+import { createLoop } from './loop'
+import { openStorage } from './storage'
+
+const errors = validateContent(village)
+if (errors.length > 0) {
+  console.error(`Контент мира невалиден:\n- ${errors.join('\n- ')}`)
+  process.exit(1)
+}
+
+const ctx = createContext(village, config.minutesPerTick)
+const storage = openStorage(config.dbPath)
+const loop = createLoop(hydrate(ctx, storage.load()), ctx, config.tickMs)
+loop.subscribe((state) => {
+  if (state.tick % config.autosaveEveryTicks === 0) storage.save(state)
+})
+loop.start()
+
+const server = serve(
+  { fetch: createApp(village, loop, { tickMs: config.tickMs }).fetch, hostname: config.host, port: config.port },
+  (info) => console.log(`Living World API: http://${config.host}:${info.port} (такт ${loop.state.tick})`),
+)
+
+function shutdown() {
+  loop.stop()
+  storage.save(loop.state)
+  storage.close()
+  console.log(`Мир сохранён на такте ${loop.state.tick}`)
+  server.close()
+  process.exit(0)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

@@ -1,0 +1,38 @@
+import type { PropDef } from '../types/map'
+
+/** Декор: деревья, кусты, статуя. Типы — в ../propTypes.ts. */
+// prettier-ignore
+export const props: PropDef[] = [
+  { type: 'bigTree', pos: { x: 0, y: 0 } },
+  { type: 'bigTree', pos: { x: 25, y: 0 } },
+  { type: 'bigTree', pos: { x: 0, y: 17 } },
+  { type: 'bigTree', pos: { x: 25, y: 17 } },
+  { type: 'tree', pos: { x: 10, y: 2 } },
+  { type: 'tree', pos: { x: 14, y: 3 } },
+  { type: 'tree', pos: { x: 23, y: 4 } },
+  { type: 'tree', pos: { x: 28, y: 5 } },
+  { type: 'tree', pos: { x: 1, y: 10 } },
+  { type: 'tree', pos: { x: 6, y: 11 } },
+  { type: 'tree', pos: { x: 26, y: 10 } },
+  { type: 'tree', pos: { x: 17, y: 17 } },
+  { type: 'tree', pos: { x: 11, y: 18 } },
+  { type: 'bush', pos: { x: 3, y: 5 } },
+  { type: 'bush', pos: { x: 7, y: 5 } },
+  { type: 'bush', pos: { x: 17, y: 5 } },
+  { type: 'bush', pos: { x: 22, y: 6 } },
+  { type: 'bush', pos: { x: 11, y: 11 } },
+  { type: 'bush', pos: { x: 16, y: 13 } },
+  { type: 'bush', pos: { x: 8, y: 13 } },
+  { type: 'bush', pos: { x: 24, y: 14 } },
+  { type: 'frogStatue', pos: { x: 20, y: 11 } },
+  { type: 'stump', pos: { x: 7, y: 17 } },
+  { type: 'stump', pos: { x: 23, y: 9 } },
+  { type: 'sprout', pos: { x: 2, y: 4 } },
+  { type: 'sprout', pos: { x: 13, y: 1 } },
+  { type: 'sprout', pos: { x: 16, y: 9 } },
+  { type: 'sprout', pos: { x: 24, y: 12 } },
+  { type: 'sprout', pos: { x: 5, y: 18 } },
+  { type: 'sprout', pos: { x: 20, y: 18 } },
+  { type: 'sprout', pos: { x: 27, y: 14 } },
+  { type: 'sprout', pos: { x: 8, y: 3 } },
+]
