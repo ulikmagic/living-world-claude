@@ -7,6 +7,7 @@ import { createApp } from './app'
 import { config } from './config'
 import { createLoop } from './loop'
 import { openStorage } from './storage'
+import { autosave, trySave } from './storage/autosave'
 
 const errors = validateContent(village)
 if (errors.length > 0) {
@@ -17,9 +18,7 @@ if (errors.length > 0) {
 const ctx = createContext(village, config.minutesPerTick)
 const storage = openStorage(config.dbPath)
 const loop = createLoop(hydrate(ctx, storage.load()), ctx, config.tickMs)
-loop.subscribe((state) => {
-  if (state.tick % config.autosaveEveryTicks === 0) storage.save(state)
-})
+loop.subscribe(autosave(storage, config.autosaveEveryTicks))
 loop.start()
 
 const server = serve(
@@ -29,9 +28,8 @@ const server = serve(
 
 function shutdown() {
   loop.stop()
-  storage.save(loop.state)
+  if (trySave(storage, loop.state)) console.log(`Мир сохранён на такте ${loop.state.tick}`)
   storage.close()
-  console.log(`Мир сохранён на такте ${loop.state.tick}`)
   server.close()
   process.exit(0)
 }
