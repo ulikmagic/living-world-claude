@@ -1,6 +1,6 @@
 import type { NpcDef } from '../types/npc'
 
-/** Анна — пекарь. Маршрут: wait в тактах. */
+/** Анна — пекарь, жаворонок. Маршрут: wait в тактах. */
 export const anna: NpcDef = {
   id: 'anna',
   name: 'Анна',
@@ -12,4 +12,5 @@ export const anna: NpcDef = {
     { place: 'tavern', wait: 15 },
     { place: 'house', wait: 30 },
   ],
+  sleep: { window: [22, 6], urgeAt: 40, wakeAt: 90 },
 }

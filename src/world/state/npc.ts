@@ -10,4 +10,8 @@ export type NpcState = NpcBody & {
   routeIndex: number
   /** null — NPC свободен, routine выдаст ему следующее действие. */
   action: NpcAction | null
+  /** Энергия 0–100, дробная. */
+  energy: number
+  /** Номер такта, раньше которого NPC не пытается лечь (дом был занят). 0 — ограничения нет. */
+  sleepRetryAt: number
 }

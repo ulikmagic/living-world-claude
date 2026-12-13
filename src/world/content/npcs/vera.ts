@@ -1,6 +1,6 @@
 import type { NpcDef } from '../types/npc'
 
-/** Вера — травница, любит поляну. */
+/** Вера — травница, любит поляну, сова: спит с ночи до позднего утра. */
 export const vera: NpcDef = {
   id: 'vera',
   name: 'Вера',
@@ -13,4 +13,5 @@ export const vera: NpcDef = {
     { place: 'bakery', wait: 10 },
     { place: 'house', wait: 20 },
   ],
+  sleep: { window: [3, 11], urgeAt: 35, wakeAt: 90 },
 }

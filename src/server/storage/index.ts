@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { balance } from '../../world/balance'
 import type { WorldState } from '../../world/state/world'
 import { fromRows, toRows } from './rows'
 import type { EntityRow } from './rows'
@@ -9,7 +10,7 @@ import { SCHEMA_SQL } from './schema'
 /** Живое состояние в SQLite: по строке на сущность, внутри строки — JSON. */
 export function openStorage(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-  const db = new DatabaseSync(path)
+  const db = new DatabaseSync(path, { timeout: balance.storage.busyTimeoutMs })
   db.exec(SCHEMA_SQL)
   const upsert = db.prepare(`
     INSERT INTO entity_state (kind, id, state, saved_at) VALUES (?, ?, ?, ?)
@@ -24,10 +25,16 @@ export function openStorage(path: string) {
     save(state: WorldState) {
       const now = new Date().toISOString()
       db.exec('BEGIN')
-      // Удалённые из контента жители не должны оживать из старых строк.
-      db.exec("DELETE FROM entity_state WHERE kind = 'npc'")
-      for (const row of toRows(state)) upsert.run(row.kind, row.id, row.state, now)
-      db.exec('COMMIT')
+      try {
+        // Удалённые из контента жители не должны оживать из старых строк.
+        db.exec("DELETE FROM entity_state WHERE kind = 'npc'")
+        for (const row of toRows(state)) upsert.run(row.kind, row.id, row.state, now)
+        db.exec('COMMIT')
+      } catch (error) {
+        // Без отката транзакция останется открытой, и все следующие сохранения упадут.
+        if (db.isTransaction) db.exec('ROLLBACK')
+        throw error
+      }
     },
     close() {
       db.close()

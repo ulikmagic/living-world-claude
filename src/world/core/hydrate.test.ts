@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { balance } from '../balance'
 import { village } from '../content/village'
+import type { NpcState } from '../state/npc'
 import { createContext, step } from './engine'
 import { hydrate } from './hydrate'
 import type { WorldContent } from '../content/types/world'
@@ -25,20 +27,80 @@ describe('hydrate', () => {
     }
   })
 
-  it('сохраняет время и позиции, а действия перепланирует', () => {
+  it('сохраняет время и позиции', () => {
     const saved = advanced(37)
     const state = hydrate(ctx, saved)
     expect(state.tick).toBe(37)
     expect(state.minutes).toBe(saved.minutes)
     expect(state.npcs.anna!.pos).toEqual(saved.npcs.anna!.pos)
-    expect(Object.values(state.npcs).every((npc) => npc.action === null)).toBe(true)
+  })
+
+  it('сбрасывает только walkTo: ожидание и сон переживают перезапуск', () => {
+    const saved = advanced(5)
+    saved.npcs.anna!.action = { type: 'walkTo', place: 'bakery', path: [{ x: 1, y: 1 }] }
+    saved.npcs.boris!.action = { type: 'idle', ticksLeft: 7 }
+    saved.npcs.vera!.action = { type: 'sleep', place: 'house' }
+    const state = hydrate(ctx, saved)
+    expect(state.npcs.anna!.action).toBeNull()
+    expect(state.npcs.boris!.action).toEqual({ type: 'idle', ticksLeft: 7 })
+    expect(state.npcs.vera!.action).toEqual({ type: 'sleep', place: 'house' })
+  })
+
+  it('сон на улице переживает перезапуск', () => {
+    const saved = advanced(5)
+    saved.npcs.anna!.action = { type: 'sleep', place: null }
+    expect(hydrate(ctx, saved).npcs.anna!.action).toEqual({ type: 'sleep', place: null })
+  })
+
+  it('старое сохранение без энергии: энергия по умолчанию, мир не сбрасывается', () => {
+    const saved = advanced(37)
+    for (const npc of Object.values(saved.npcs)) {
+      delete (npc as Partial<NpcState>).energy
+      delete (npc as Partial<NpcState>).sleepRetryAt
+    }
+    const state = hydrate(ctx, saved)
+    expect(state.tick).toBe(37)
+    for (const npc of Object.values(state.npcs)) {
+      expect(npc.energy).toBe(balance.sleep.startEnergy)
+      expect(npc.sleepRetryAt).toBe(0)
+    }
+  })
+
+  it('энергия и повтор попытки сохраняются, а энергия вне 0–100 возвращается в границы', () => {
+    const saved = advanced(5)
+    saved.npcs.anna!.energy = 33.5
+    saved.npcs.anna!.sleepRetryAt = 99
+    saved.npcs.boris!.energy = 140
+    saved.npcs.vera!.energy = -5
+    const state = hydrate(ctx, saved)
+    expect(state.npcs.anna).toMatchObject({ energy: 33.5, sleepRetryAt: 99 })
+    expect(state.npcs.boris!.energy).toBe(100)
+    expect(state.npcs.vera!.energy).toBe(0)
+  })
+
+  it('спящих больше, чем мест: лишние по порядку жителей просыпаются', () => {
+    const saved = advanced(5)
+    for (const npc of Object.values(saved.npcs)) npc.action = { type: 'sleep', place: 'house' }
+    const state = hydrate(ctx, saved)
+    expect(state.npcs.anna!.action).toEqual({ type: 'sleep', place: 'house' })
+    expect(state.npcs.boris!.action).toEqual({ type: 'sleep', place: 'house' })
+    expect(state.npcs.vera!.action).toBeNull()
+  })
+
+  it('сон в здании без мест или в несуществующем отменяется', () => {
+    const saved = advanced(5)
+    saved.npcs.anna!.action = { type: 'sleep', place: 'bakery' }
+    saved.npcs.boris!.action = { type: 'sleep', place: 'nowhere' }
+    const state = hydrate(ctx, saved)
+    expect(state.npcs.anna!.action).toBeNull()
+    expect(state.npcs.boris!.action).toBeNull()
   })
 
   it('новый NPC из контента появляется, удалённый — исчезает', () => {
     const saved = advanced(5)
     const content: WorldContent = {
       ...village,
-      npcs: [...village.npcs.filter((n) => n.id !== 'boris'), { id: 'gleb', name: 'Глеб', look: 'samuraiBlue', homeId: 'bakery', route: [{ place: 'frog', wait: 5 }] }],
+      npcs: [...village.npcs.filter((n) => n.id !== 'boris'), { id: 'gleb', name: 'Глеб', look: 'samuraiBlue', homeId: 'bakery', route: [{ place: 'frog', wait: 5 }], sleep: { window: null, urgeAt: 20, wakeAt: 70 } }],
     }
     const state = hydrate(createContext(content, 2), saved)
     expect(state.npcs.boris).toBeUndefined()
