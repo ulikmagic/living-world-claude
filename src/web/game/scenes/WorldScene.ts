@@ -2,6 +2,8 @@ import Phaser from 'phaser'
 import { buildingTypes } from '../../../world/content/buildingTypes'
 import { propTypes } from '../../../world/content/propTypes'
 import type { WorldContent } from '../../../world/content/types/world'
+import { sleepersIn } from '../../../world/core/sleep'
+import type { NpcState } from '../../../world/state/npc'
 import type { WorldState } from '../../../world/state/world'
 import { worldClient } from '../../shared/worldClient'
 import { NIGHT_COLOR, nightAlpha } from '../visuals/dayNight'
@@ -15,6 +17,8 @@ const NIGHT_DEPTH = 90_000
 export class WorldScene extends Phaser.Scene {
   private contentKey = ''
   private npcs = new Map<string, NpcSprite>()
+  /** «💤 n/2» над зданиями с кроватями. */
+  private beds = new Map<string, Phaser.GameObjects.Text>()
   private night: Phaser.GameObjects.Rectangle | null = null
 
   constructor() {
@@ -24,6 +28,7 @@ export class WorldScene extends Phaser.Scene {
   create() {
     this.contentKey = ''
     this.npcs.clear()
+    this.beds.clear()
     const unsubscribe = worldClient.subscribe(() => this.sync())
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -74,6 +79,13 @@ export class WorldScene extends Phaser.Scene {
         })
         .setOrigin(0.5, 1)
         .setDepth(SIGN_DEPTH)
+      if (b.beds) {
+        const zzz = this.add
+          .text((b.pos.x + size.w / 2) * TILE, b.pos.y * TILE - 9, '', { fontSize: '8px', fontStyle: 'bold', color: '#fff6dc', resolution: 4 })
+          .setOrigin(0.5, 1)
+          .setDepth(SIGN_DEPTH)
+        this.beds.set(b.id, zzz)
+      }
     }
 
     for (const p of content.props) {
@@ -92,8 +104,11 @@ export class WorldScene extends Phaser.Scene {
 
   private apply(content: WorldContent, state: WorldState) {
     // NPC на одном тайле раздвигаем по горизонтали, чтобы они не сливались в одну фигуру.
+    // Спящие внутри здания на карте не видны и место на тайле не занимают.
+    const isIndoors = (npc: NpcState) => npc.action?.type === 'sleep' && npc.action.place !== null
     const onTile = new Map<string, string[]>()
     for (const [id, npc] of Object.entries(state.npcs)) {
+      if (isIndoors(npc)) continue
       const key = `${npc.pos.x},${npc.pos.y}`
       onTile.set(key, [...(onTile.get(key) ?? []), id])
     }
@@ -102,9 +117,18 @@ export class WorldScene extends Phaser.Scene {
       if (!npc) continue
       const group = onTile.get(`${npc.pos.x},${npc.pos.y}`) ?? [def.id]
       const offsetX = (group.indexOf(def.id) - (group.length - 1) / 2) * 7
-      const sprite = this.npcs.get(def.id)
-      if (sprite) sprite.goTo(npc.pos, npc.facing, worldClient.tickMs, offsetX)
-      else this.npcs.set(def.id, new NpcSprite(this, def.look, def.name, npc.pos, npc.facing, offsetX))
+      const existing = this.npcs.get(def.id)
+      const sprite = existing ?? new NpcSprite(this, def.look, def.name, npc.pos, npc.facing, offsetX)
+      if (existing) sprite.goTo(npc.pos, npc.facing, worldClient.tickMs, offsetX)
+      else this.npcs.set(def.id, sprite)
+      // Новый спрайт (первая загрузка страницы) прячем сразу, остальные — плавно за такт.
+      sprite.setIndoors(isIndoors(npc), existing ? worldClient.tickMs : 0)
+      sprite.setSleepingOutside(npc.action?.type === 'sleep' && npc.action.place === null)
+    }
+    for (const [id, text] of this.beds) {
+      const count = sleepersIn(state, id).length
+      const beds = content.buildings.find((b) => b.id === id)?.beds ?? 0
+      text.setText(count > 0 ? `💤 ${count}/${beds}` : '')
     }
     this.night?.setFillStyle(NIGHT_COLOR, nightAlpha(state.minutes))
   }
@@ -121,12 +145,13 @@ export class WorldScene extends Phaser.Scene {
     camera.centerOn(width / 2, height / 2)
   }
 
-  /** В dev-режиме сцена доступна из консоли браузера: window.__LW__.npcs(). */
+  /** В dev-режиме сцена доступна из консоли браузера: window.__LW__.npcs() (позиции и видимость), .beds() (подписи «💤 n/2»). */
   private exposeForDebugging() {
     if (!import.meta.env.DEV) return
     const debug = {
       scene: this,
-      npcs: () => [...this.npcs].map(([id, s]) => ({ id, x: Math.round(s.x), y: Math.round(s.y) })),
+      npcs: () => [...this.npcs].map(([id, s]) => ({ id, x: Math.round(s.x), y: Math.round(s.y), visible: s.visible })),
+      beds: () => [...this.beds].map(([id, t]) => ({ id, text: t.text })),
     }
     ;(window as unknown as { __LW__: typeof debug }).__LW__ = debug
   }

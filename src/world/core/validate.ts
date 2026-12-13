@@ -1,3 +1,4 @@
+import { balance } from '../balance'
 import { buildingTypes } from '../content/buildingTypes'
 import { propTypes } from '../content/propTypes'
 import type { Size, Vec2 } from './geometry'
@@ -64,6 +65,17 @@ export function validateContent(content: WorldContent): string[] {
     if (npc.route.length === 0) errors.push(`У NPC ${npc.id} пустой маршрут`)
     for (const step of npc.route) {
       if (!placeIds.includes(step.place)) errors.push(`У NPC ${npc.id} в маршруте неизвестное место ${step.place}`)
+    }
+    const home = content.buildings.find((b) => b.id === npc.homeId)
+    if (placeIds.includes(npc.homeId) && (home?.beds ?? 0) < 1) {
+      errors.push(`Дом ${npc.homeId} NPC ${npc.id} должен быть зданием с кроватями (beds ≥ 1)`)
+    }
+    const { urgeAt, wakeAt, window } = npc.sleep
+    if (!(balance.sleep.critical < urgeAt && urgeAt < wakeAt && wakeAt <= 100)) {
+      errors.push(`У NPC ${npc.id} должно быть critical < urgeAt < wakeAt ≤ 100`)
+    }
+    if (window && window.some((hour) => !(hour >= 0 && hour <= 23))) {
+      errors.push(`У NPC ${npc.id} часы окна сна вне диапазона 0–23`)
     }
   }
   return errors

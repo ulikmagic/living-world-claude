@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { placeAt, placeName } from '../../../world/core/places'
+import { energyLevel, sleepersIn } from '../../../world/core/sleep'
 import { daylight, formatClock } from '../../../world/core/time'
-import { buildingIcons, describeAction, npcLookSheets } from '../../game/visuals/index'
+import { buildingIcons, describeNpc, energyLabels, npcLookSheets } from '../../game/visuals/index'
 import { useWorld } from '../../shared/useWorld'
 import type { ConnectionStatus } from '../../shared/worldClient'
 
@@ -24,19 +25,35 @@ const residents = computed(() => {
   return c.npcs.map((def) => {
     const npc = s.npcs[def.id]
     const here = npc ? placeAt(c, npc.pos) : null
+    const energy = npc ? Math.round(npc.energy) : 0
     return {
       id: def.id,
       name: def.name,
       color: npcLookSheets[def.look].color,
-      activity: npc ? describeAction(npc.action, c) : '—',
-      place: here && npc?.action?.type !== 'walkTo' ? placeName(c, here) : null,
+      activity: npc ? describeNpc(npc, c, s.tick) : '—',
+      // Спящий и так «спит · Дом»: место второй раз не пишем.
+      place: here && npc?.action?.type !== 'walkTo' && npc?.action?.type !== 'sleep' ? placeName(c, here) : null,
+      energy,
+      level: npc ? energyLevel(npc.energy) : 'normal',
+      levelLabel: npc ? energyLabels[energyLevel(npc.energy)] : '—',
     }
   })
 })
 
-const buildings = computed(() =>
-  (content.value?.buildings ?? []).map((b) => ({ id: b.id, name: b.name, icon: buildingIcons[b.type] })),
-)
+const buildings = computed(() => {
+  const c = content.value
+  const s = state.value
+  return (c?.buildings ?? []).map((b) => {
+    const sleepers = b.beds && s ? sleepersIn(s, b.id) : []
+    const names = sleepers.map((id) => c?.npcs.find((n) => n.id === id)?.name ?? id).join(', ')
+    return {
+      id: b.id,
+      name: b.name,
+      icon: buildingIcons[b.type],
+      occupancy: b.beds ? `занято ${sleepers.length}/${b.beds}${names ? `: ${names}` : ''}` : null,
+    }
+  })
+})
 </script>
 
 <template>
@@ -59,6 +76,10 @@ const buildings = computed(() =>
           <div class="text">
             <strong>{{ r.name }}</strong>
             <small>{{ r.activity }}<template v-if="r.place"> · {{ r.place }}</template></small>
+            <div class="energy" data-testid="energy" :title="`энергия ${r.energy}%`">
+              <span class="bar" :class="r.level" :style="{ width: `${r.energy}%` }" />
+              <small class="level">{{ r.levelLabel }} · {{ r.energy }}%</small>
+            </div>
           </div>
         </li>
       </ul>
@@ -69,7 +90,10 @@ const buildings = computed(() =>
       <ul>
         <li v-for="b in buildings" :key="b.id" class="row" data-testid="building-row">
           <span class="icon">{{ b.icon }}</span>
-          <strong>{{ b.name }}</strong>
+          <div class="text">
+            <strong>{{ b.name }}</strong>
+            <small v-if="b.occupancy" data-testid="occupancy">{{ b.occupancy }}</small>
+          </div>
         </li>
       </ul>
     </section>
@@ -160,10 +184,43 @@ ul {
 }
 .text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 .text small {
   color: var(--muted);
+}
+.energy {
+  position: relative;
+  margin-top: 5px;
+  height: 14px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 8%);
+  overflow: hidden;
+}
+.energy .bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 7px;
+  background: #6fcf6a;
+  opacity: 0.45;
+  transition: width 0.4s linear;
+}
+.energy .bar.normal {
+  background: #b7cf6a;
+}
+.energy .bar.tired {
+  background: #d9a441;
+}
+.energy .bar.exhausted {
+  background: #e05c4f;
+}
+.energy .level {
+  position: relative;
+  display: block;
+  padding-left: 8px;
+  font-size: 11px;
+  line-height: 14px;
 }
 </style>

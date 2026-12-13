@@ -9,9 +9,12 @@ const feetOf = (tile: Vec2, offsetX: number) => ({ x: tile.x * TILE + TILE / 2 +
 /** NPC на карте: тень, анимированный спрайт и имя. Плавно идёт к тайлу, который пришёл с сервера. */
 export class NpcSprite extends Phaser.GameObjects.Container {
   private readonly figure: Phaser.GameObjects.Sprite
+  private readonly snore: Phaser.GameObjects.Text
   private tile: Vec2
   private offsetX: number
   private walk: Phaser.Tweens.Tween | null = null
+  private fade: Phaser.Tweens.Tween | null = null
+  private indoors = false
 
   constructor(
     scene: Phaser.Scene,
@@ -38,9 +41,15 @@ export class NpcSprite extends Phaser.GameObjects.Container {
         resolution: 4,
       })
       .setOrigin(0.5, 1)
-    this.add([shadow, this.figure, label])
+    this.snore = scene.add.text(0, -TILE - 10, '💤', { fontSize: '8px', resolution: 4 }).setOrigin(0.5, 1).setVisible(false)
+    this.add([shadow, this.figure, label, this.snore])
     this.setDepth(this.y)
     scene.add.existing(this)
+  }
+
+  /** Спрятан ли NPC внутри здания (спит в доме). */
+  get isIndoors() {
+    return this.indoors
   }
 
   /** Новое положение с сервера: идём туда ровно за `durationMs`, либо встаём, если не сдвинулись. */
@@ -62,6 +71,29 @@ export class NpcSprite extends Phaser.GameObjects.Container {
       ease: 'Linear',
       onUpdate: () => this.setDepth(this.y),
     })
+  }
+
+  /** Заходит в здание (исчезает за `durationMs`) или выходит из него (проявляется у двери). 0 — сразу. */
+  setIndoors(indoors: boolean, durationMs: number) {
+    if (indoors === this.indoors) return
+    this.indoors = indoors
+    this.fade?.stop()
+    if (durationMs <= 0) {
+      this.setAlpha(indoors ? 0 : 1).setVisible(!indoors)
+      return
+    }
+    this.setVisible(true)
+    this.fade = this.scene.tweens.add({
+      targets: this,
+      alpha: indoors ? 0 : 1,
+      duration: durationMs,
+      onComplete: () => this.setVisible(!this.indoors),
+    })
+  }
+
+  /** «💤» над головой: спит на улице. */
+  setSleepingOutside(sleeping: boolean) {
+    this.snore.setVisible(sleeping)
   }
 
   private stand(facing: Direction) {

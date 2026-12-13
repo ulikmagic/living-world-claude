@@ -19,7 +19,7 @@ TypeScript `~6.0`, Vue 3 (HUD), Phaser 4 (графика), Vite, Node.js ≥ 24.
 ```
 src/world/
   balance.ts             все числа игры, по секции на тему
-  core/                  engine (такт), hydrate, validate, time, places, geometry, tick (TickContext, System)
+  core/                  engine (такт), hydrate, validate, time, places, sleep (окно, уровни, занятость дома), geometry, tick (TickContext, System)
     map/pathfinding.ts   сетка проходимости, поиск пути (BFS)
   state/                 живое состояние: world.ts (WorldState), npc.ts (NpcState)
   content/               что существует в мире (данные в коде)
@@ -28,8 +28,8 @@ src/world/
     map/                 layout.ts (земля), props.ts (декор), landmarks.ts (ориентиры)
     buildingTypes.ts · propTypes.ts · npcLooks.ts   реестры типов
     village.ts           собирает мир из частей
-  actions/               шаги действий NPC: idle, walkTo + реестр index.ts
-  systems/               системы такта: clock, actions, routine
+  actions/               шаги действий NPC: idle, walkTo, sleep (и planSleep — решение лечь) + реестр index.ts
+  systems/               системы такта: clock, needs, actions, routine
 src/server/
   main.ts · config.ts · deps.ts · reset.ts
   loop.ts                такт
@@ -46,8 +46,8 @@ src/web/
 
 ## Поток данных
 
-1. **Старт.** Контент из кода и сохранённое состояние из SQLite склеивает `hydrate()`. Новые жители из контента получают начальное состояние, удалённые отбрасываются, текущие действия перепланируются.
-2. **Такт.** `server/loop.ts` каждые `tickMs` вызывает `step(state, ctx)`: копия состояния проходит `systems` (`clock` → `actions` → `routine`, порядок важен, список в `core/engine.ts`), исходное не меняется. Результат раздаётся подписчикам.
+1. **Старт.** Контент из кода и сохранённое состояние из SQLite склеивает `hydrate()`. Новые жители из контента получают начальное состояние, удалённые отбрасываются, поля, которых нет в старом сохранении, получают значения по умолчанию. Сбрасывается только `walkTo` (путь мог устареть), ожидание и сон сохраняются.
+2. **Такт.** `server/loop.ts` каждые `tickMs` вызывает `step(state, ctx)`: копия состояния проходит `systems` (`clock` → `needs` → `actions` → `routine`, порядок важен, список в `core/engine.ts`), исходное не меняется. Результат раздаётся подписчикам. `needs` меняет энергию и будит выспавшихся, `routine` решает для свободного жителя, лечь ли спать или идти по маршруту.
 3. **Сохранение.** Раз в `autosaveEveryTicks` тактов и при остановке сервера. Таблица `entity_state(kind, id, state)`: строка `world/clock` и по строке на жителя (`npc/<id>`). Новый вид состояния — новый `kind`. Неудачная запись (база занята) откатывается и не роняет сервер: попытку повторит следующее автосохранение.
 4. **Клиент.** `GET /api/world` отдаёт контент и состояние, `GET /api/stream` (SSE) — событие `snapshot` при подключении и `state` на каждом такте, всегда полное состояние. Phaser анимирует шаг NPC за `tickMs`. Если событий нет `connection.staleAfterMs`, клиент сам открывает соединение заново: на переподключение `EventSource` за dev-прокси полагаться нельзя.
 
