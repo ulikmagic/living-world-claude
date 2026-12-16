@@ -25,6 +25,16 @@ describe('энергия', () => {
     expect(state.npcs.anna!.energy).toBeCloseTo(balance.sleep.startEnergy - balance.sleep.drainPerHour)
   })
 
+  it('отдыхающий на месте тратит restDrainPerHour, идущий к месту отдыха — обычные drainPerHour', () => {
+    const state = fresh()
+    const rest = { type: 'activity', kind: 'rest', place: 'house', target: { x: 5, y: 7 }, ticksLeft: 10, reason: 'character' } as const
+    state.npcs.anna!.action = { ...rest, path: [] }
+    state.npcs.boris!.action = { ...rest, path: [{ x: 1, y: 1 }] }
+    for (let i = 0; i < 30; i++) needsSystem(state, ctx)
+    expect(state.npcs.anna!.energy).toBeCloseTo(balance.sleep.startEnergy - balance.activity.restDrainPerHour)
+    expect(state.npcs.boris!.energy).toBeCloseTo(balance.sleep.startEnergy - balance.sleep.drainPerHour)
+  })
+
   it('спящий в доме набирает gainPerHour, на улице — outsideGainPerHour', () => {
     const state = fresh()
     state.npcs.anna!.energy = 20

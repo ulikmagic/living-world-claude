@@ -1,44 +1,23 @@
+import { planActivity } from '../actions/planActivity'
+import { planFire } from '../actions/reactToFire'
 import { planSleep } from '../actions/sleep'
-import { planWalk } from '../actions/walkTo'
-import { balance } from '../balance'
-import type { NpcDef } from '../content/types/npc'
-import type { NpcState } from '../state/npc'
-import type { System, TickContext } from '../core/tick'
-import { placePosition } from '../core/places'
+import type { System } from '../core/tick'
 
 /**
- * Свободному NPC выдаёт следующее действие. Сначала решает, не пора ли спать; иначе берёт следующий шаг маршрута:
- * дойти до места, потом подождать там. NPC обходятся по порядку `content.npcs`, и последняя кровать достаётся первому.
- * В итерации 1 на смену маршрутам придут расписания по времени суток.
+ * Свободному NPC выдаёт следующее действие: сначала пожар, потом сон, иначе выбор занятия (Utility AI). Пожар и сон сбрасывают прошлое занятие.
+ * Жёсткие приоритеты сверху случайности не знают, она только в последнем звене. NPC обходятся по порядку `content.npcs`,
+ * и последняя кровать достаётся первому.
  */
 export const routineSystem: System = (state, ctx) => {
   for (const def of ctx.content.npcs) {
     const npc = state.npcs[def.id]
-    if (npc && npc.action === null) npc.action = planSleep(state, def, npc, ctx) ?? nextAction(npc, def, ctx)
+    if (!npc || npc.action !== null) continue
+    const forced = planFire(state, def, npc, ctx) ?? planSleep(state, def, npc, ctx)
+    if (forced) {
+      // После сна или пожара занятие выбирается с чистого листа: «надоело прежнее» не указывает на занятие до них.
+      npc.lastActivity = null
+      npc.lastActivityStreak = 0
+    }
+    npc.action = forced ?? planActivity(state, def, npc, ctx)
   }
-}
-
-function nextAction(npc: NpcState, def: NpcDef, ctx: TickContext): NpcState['action'] {
-  const step = def.route[npc.routeIndex % def.route.length]
-  if (!step) return { type: 'idle', ticksLeft: balance.routine.idleWithoutRoute }
-  const target = placePosition(ctx.content, step.place)
-  if (target && target.x === npc.pos.x && target.y === npc.pos.y) {
-    advance(npc, def)
-    return { type: 'idle', ticksLeft: waitTicks(step.wait, npc) }
-  }
-  const walk = target && planWalk(ctx.grid, npc.pos, step.place, target)
-  if (walk) return walk
-  // До места не дойти — пропускаем шаг, чтобы NPC не застрял.
-  advance(npc, def)
-  return { type: 'idle', ticksLeft: balance.routine.idleWhenUnreachable }
-}
-
-/** Уставший дольше задерживается в точке маршрута. */
-function waitTicks(wait: number, npc: NpcState): number {
-  const factor = npc.energy < balance.sleep.levels.normal ? balance.sleep.tiredWaitFactor : 1
-  return Math.max(1, Math.round(wait * factor))
-}
-
-function advance(npc: NpcState, def: NpcDef) {
-  npc.routeIndex = (npc.routeIndex + 1) % def.route.length
 }

@@ -61,6 +61,16 @@ export class WorldClient {
     }, balance.connection.staleAfterMs)
   }
 
+  /** Просит сервер поджечь здание. Мир меняет только сервер: состояние придёт со следующим тактом. true — загорелось. */
+  async ignite(buildingId: string): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/buildings/${encodeURIComponent(buildingId)}/fire`, { method: 'POST' })
+      return res.status === 202
+    } catch {
+      return false
+    }
+  }
+
   subscribe(listener: () => void) {
     this.listeners.add(listener)
     return () => {

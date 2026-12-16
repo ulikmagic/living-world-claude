@@ -1,16 +1,14 @@
 import type { NpcDef } from '../types/npc'
 
-/** Борис — трактирщик без режима дня: спит, когда выбьется из сил. Живёт в общем доме, в таверне кроватей нет. */
+/** Борис — трактирщик, ленивый: больше всего любит отдых. Режима дня нет: спит, когда выбьется из сил. Живёт в общем доме, в таверне кроватей нет. */
 export const boris: NpcDef = {
   id: 'boris',
   name: 'Борис',
   look: 'samuraiBlue',
   homeId: 'house',
-  route: [
-    { place: 'meadow', wait: 15 },
-    { place: 'bakery', wait: 10 },
-    { place: 'tavern', wait: 40 },
-    { place: 'frog', wait: 12 },
-  ],
-  sleep: { window: null, urgeAt: 20, wakeAt: 70 },
+  likes: { work: 0.7, rest: 1.0, walk: 0.35 },
+  work: { place: 'tavern', hours: [12, 24] },
+  restPlace: 'meadow',
+  sleep: { window: null, urgeAt: 35, wakeAt: 70 },
+  onFire: { mode: 'hide', place: 'tavern' },
 }

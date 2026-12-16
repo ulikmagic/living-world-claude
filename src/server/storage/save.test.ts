@@ -39,7 +39,7 @@ describe('сбой сохранения', () => {
   it('ошибка посреди записи откатывает транзакцию целиком', () => {
     storage.save(state)
     // BigInt не сериализуется в JSON: запись падает уже после BEGIN и DELETE.
-    const broken = { ...state, npcs: { anna: { ...state.npcs.anna!, routeIndex: 1n as unknown as number } } }
+    const broken = { ...state, npcs: { anna: { ...state.npcs.anna!, energy: 1n as unknown as number } } }
     expect(() => storage.save(broken)).toThrow(TypeError)
     expect(storage.load()).toEqual(state)
 

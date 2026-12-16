@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { balance } from '../../../world/balance'
+import { isBurning } from '../../../world/core/fire'
 import { placeAt, placeName } from '../../../world/core/places'
 import { energyLevel, sleepersIn } from '../../../world/core/sleep'
 import { daylight, formatClock } from '../../../world/core/time'
-import { buildingIcons, describeNpc, energyLabels, npcLookSheets } from '../../game/visuals/index'
+import { buildingIcons, describeFire, describeNpc, energyLabels, npcLookSheets } from '../../game/visuals/index'
 import { useWorld } from '../../shared/useWorld'
+import { worldClient } from '../../shared/worldClient'
 import type { ConnectionStatus } from '../../shared/worldClient'
 
 const { content, state, status } = useWorld()
@@ -31,8 +34,8 @@ const residents = computed(() => {
       name: def.name,
       color: npcLookSheets[def.look].color,
       activity: npc ? describeNpc(npc, c, s.tick) : '—',
-      // Спящий и так «спит · Дом»: место второй раз не пишем.
-      place: here && npc?.action?.type !== 'walkTo' && npc?.action?.type !== 'sleep' ? placeName(c, here) : null,
+      // Спящий и занятый делом и так «спит · Дом», «работает · Пекарня»: место второй раз не пишем.
+      place: here && npc?.action?.type !== 'walkTo' && npc?.action?.type !== 'sleep' && npc?.action?.type !== 'activity' ? placeName(c, here) : null,
       energy,
       level: npc ? energyLevel(npc.energy) : 'normal',
       levelLabel: npc ? energyLabels[energyLevel(npc.energy)] : '—',
@@ -40,17 +43,25 @@ const residents = computed(() => {
   })
 })
 
+/** Поджечь можно, пока есть связь и ничего не горит и не дымит. */
+const canIgnite = computed(() => status.value === 'live' && !state.value?.fire)
+
 const buildings = computed(() => {
   const c = content.value
   const s = state.value
   return (c?.buildings ?? []).map((b) => {
     const sleepers = b.beds && s ? sleepersIn(s, b.id) : []
     const names = sleepers.map((id) => c?.npcs.find((n) => n.id === id)?.name ?? id).join(', ')
+    const fire = s?.fire?.buildingId === b.id ? s.fire : null
     return {
       id: b.id,
       name: b.name,
       icon: buildingIcons[b.type],
       occupancy: b.beds ? `занято ${sleepers.length}/${b.beds}${names ? `: ${names}` : ''}` : null,
+      flammable: b.flammable === true,
+      fireText: fire && c ? describeFire(fire, c) : null,
+      burning: isBurning(fire),
+      fireLeft: fire ? Math.round((fire.left / balance.fire.burnTicks) * 100) : 0,
     }
   })
 })
@@ -93,7 +104,14 @@ const buildings = computed(() => {
           <div class="text">
             <strong>{{ b.name }}</strong>
             <small v-if="b.occupancy" data-testid="occupancy">{{ b.occupancy }}</small>
+            <small v-if="b.fireText" class="fire-text" data-testid="fire-status">🔥 {{ b.fireText }}</small>
+            <div v-if="b.burning" class="fire-bar" data-testid="fire-bar" :title="`запас огня ${b.fireLeft}%`">
+              <span :style="{ width: `${b.fireLeft}%` }" />
+            </div>
           </div>
+          <button v-if="b.flammable" class="ignite" data-testid="ignite" :disabled="!canIgnite" @click="worldClient.ignite(b.id)">
+            🔥 Поджечь
+          </button>
         </li>
       </ul>
     </section>
@@ -215,6 +233,37 @@ ul {
 }
 .energy .bar.exhausted {
   background: #e05c4f;
+}
+.fire-text {
+  color: #f0b36a;
+}
+.fire-bar {
+  margin-top: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  overflow: hidden;
+}
+.fire-bar span {
+  display: block;
+  height: 100%;
+  background: #e8793a;
+  transition: width 0.4s linear;
+}
+.ignite {
+  flex: none;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #b5482a;
+  color: #fff6dc;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ignite:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .energy .level {
   position: relative;

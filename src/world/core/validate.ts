@@ -14,7 +14,7 @@ export function validateContent(content: WorldContent): string[] {
     errors.push(`Карта должна быть ${w}×${h}, все строки одной длины`)
   }
 
-  // Здания и ориентиры делят одно пространство id — это «места» для маршрутов.
+  // Здания и ориентиры делят одно пространство id — это «места» для занятий.
   const placeIds = [...content.buildings.map((b) => b.id), ...content.landmarks.map((l) => l.id)]
   const npcIds = content.npcs.map((n) => n.id)
   for (const ids of [placeIds, npcIds]) {
@@ -62,13 +62,18 @@ export function validateContent(content: WorldContent): string[] {
   // NPC ссылаются только на существующие места.
   for (const npc of content.npcs) {
     if (!placeIds.includes(npc.homeId)) errors.push(`У NPC ${npc.id} несуществующий дом ${npc.homeId}`)
-    if (npc.route.length === 0) errors.push(`У NPC ${npc.id} пустой маршрут`)
-    for (const step of npc.route) {
-      if (!placeIds.includes(step.place)) errors.push(`У NPC ${npc.id} в маршруте неизвестное место ${step.place}`)
-    }
+    if (!placeIds.includes(npc.work.place)) errors.push(`У NPC ${npc.id} неизвестное место работы ${npc.work.place}`)
+    if (!placeIds.includes(npc.restPlace)) errors.push(`У NPC ${npc.id} неизвестное место отдыха ${npc.restPlace}`)
+    const [workFrom, workTo] = npc.work.hours
+    if (!(0 <= workFrom && workFrom < workTo && workTo <= 24)) errors.push(`У NPC ${npc.id} рабочие часы должны быть 0 ≤ from < to ≤ 24`)
+    const likes = Object.values(npc.likes)
+    if (likes.some((x) => !(x >= 0)) || likes.every((x) => x === 0)) errors.push(`У NPC ${npc.id} склонности к занятиям должны быть ≥ 0 и не все нули`)
     const home = content.buildings.find((b) => b.id === npc.homeId)
     if (placeIds.includes(npc.homeId) && (home?.beds ?? 0) < 1) {
       errors.push(`Дом ${npc.homeId} NPC ${npc.id} должен быть зданием с кроватями (beds ≥ 1)`)
+    }
+    if (npc.onFire.mode !== 'fight' && !placeIds.includes(npc.onFire.place)) {
+      errors.push(`У NPC ${npc.id} в onFire неизвестное место ${npc.onFire.place}`)
     }
     const { urgeAt, wakeAt, window } = npc.sleep
     if (!(balance.sleep.critical < urgeAt && urgeAt < wakeAt && wakeAt <= 100)) {

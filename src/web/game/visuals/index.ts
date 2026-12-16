@@ -4,6 +4,7 @@
 export * from './actions'
 export * from './assets'
 export * from './buildings'
+export * from './fire'
 export * from './ground'
 export * from './npcs'
 export * from './props'

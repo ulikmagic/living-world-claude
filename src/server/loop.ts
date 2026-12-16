@@ -14,6 +14,10 @@ export function createLoop(initial: WorldState, ctx: TickContext, tickMs: number
     get state() {
       return state
     },
+    /** Команда игрока: заменяет состояние между тактами. Подписчиков не уведомляет — изменение уйдёт со следующим тактом. */
+    apply(next: WorldState) {
+      state = next
+    },
     /** Один такт вручную — для тестов и отладки. */
     tick() {
       state = step(state, ctx)

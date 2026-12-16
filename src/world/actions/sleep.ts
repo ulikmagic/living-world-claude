@@ -24,7 +24,7 @@ export const sleep = defineAction<SleepAction>({
 })
 
 /**
- * Решение лечь для свободного NPC: действие (спать или идти к дому) либо null — идти по маршруту.
+ * Решение лечь для свободного NPC: действие (спать или идти к дому) либо null — выбирать занятие.
  * Побочный эффект один: «дом занят» откладывает следующую попытку (`npc.sleepRetryAt`).
  */
 export function planSleep(state: WorldState, def: NpcDef, npc: NpcState, ctx: TickContext): NpcAction | null {

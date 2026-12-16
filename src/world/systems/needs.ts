@@ -4,8 +4,9 @@ import { inSleepWindow } from '../core/sleep'
 import type { System } from '../core/tick'
 import type { NpcState } from '../state/npc'
 
-/** Энергия за игровой час: бодрствующий теряет, спящий набирает (дома быстрее, чем на улице). */
+/** Энергия за игровой час: бодрствующий теряет (отдыхающий на месте медленнее), спящий набирает (дома быстрее, чем на улице). */
 function energyPerHour(action: NpcState['action']): number {
+  if (action?.type === 'activity' && action.kind === 'rest' && action.path.length === 0) return -balance.activity.restDrainPerHour
   if (action?.type !== 'sleep') return -balance.sleep.drainPerHour
   return action.place === null ? balance.sleep.outsideGainPerHour : balance.sleep.gainPerHour
 }

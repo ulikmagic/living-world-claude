@@ -35,11 +35,12 @@ describe('решение лечь', () => {
     expect(decide(state, 'anna')).toEqual({ type: 'sleep', place: 'house' })
   })
 
-  it('энергия ниже urgeAt: Борис без окна ложится при 19 и не ложится при 21', () => {
+  it('энергия ниже urgeAt: Борис без окна ложится ниже порога и не ложится выше', () => {
+    const urgeAt = village.npcs.find((n) => n.id === 'boris')!.sleep.urgeAt
     const state = fresh()
-    state.npcs.boris!.energy = 21
+    state.npcs.boris!.energy = urgeAt + 1
     expect(decide(state, 'boris')).toBeNull()
-    state.npcs.boris!.energy = 19
+    state.npcs.boris!.energy = urgeAt - 1
     expect(decide(state, 'boris')).toEqual({ type: 'sleep', place: 'house' })
   })
 
@@ -59,7 +60,7 @@ describe('решение лечь', () => {
     expect(decide(state, 'boris')).toMatchObject({ type: 'walkTo', purpose: 'sleep' })
   })
 
-  it('дом полон: некритичный откладывает попытку и идёт по маршруту', () => {
+  it('дом полон: некритичный откладывает попытку и выбирает занятие', () => {
     const state = fresh()
     state.npcs.anna!.action = { type: 'sleep', place: 'house' }
     state.npcs.vera!.action = { type: 'sleep', place: 'house' }
@@ -178,7 +179,7 @@ describe('сон в ходе мира', () => {
     expect(state.npcs.anna!.action).toEqual({ type: 'sleep', place: 'house' })
   })
 
-  it('дом всё ещё полон: после дрёмы не спит, ставит повтор и идёт по маршруту', () => {
+  it('дом всё ещё полон: после дрёмы не спит, ставит повтор и выбирает занятие', () => {
     let state = dozingAtDoor(true)
     for (let i = 0; i < 400 && state.npcs.anna!.action?.type === 'sleep'; i++) state = step(state, ctx)
     expect(state.npcs.anna!.action).not.toMatchObject({ type: 'sleep' })

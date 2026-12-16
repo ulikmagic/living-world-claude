@@ -1,12 +1,14 @@
 import type { NpcBody } from '../state/npc'
 import type { TickContext } from '../core/tick'
+import { activity } from './activity'
 import { idle } from './idle'
+import { reactToFire } from './reactToFire'
 import { sleep } from './sleep'
 import type { ActionDefinition, ActionStatus } from './types'
 import { walkTo } from './walkTo'
 
 /** Реестр действий NPC. Новое действие = файл рядом + строка здесь. */
-export const actions = { idle, walkTo, sleep }
+export const actions = { idle, walkTo, sleep, reactToFire, activity }
 
 type Registry = typeof actions
 export type ActionType = keyof Registry
