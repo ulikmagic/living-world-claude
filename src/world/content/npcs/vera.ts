@@ -1,17 +1,14 @@
 import type { NpcDef } from '../types/npc'
 
-/** Вера — травница, любит поляну, сова: спит с ночи до позднего утра. */
+/** Вера — травница, любопытная: больше всего любит гулять. Сова: спит с ночи до позднего утра. */
 export const vera: NpcDef = {
   id: 'vera',
   name: 'Вера',
   look: 'samuraiGreen',
   homeId: 'house',
-  route: [
-    { place: 'frog', wait: 20 },
-    { place: 'meadow', wait: 25 },
-    { place: 'tavern', wait: 20 },
-    { place: 'bakery', wait: 10 },
-    { place: 'house', wait: 20 },
-  ],
+  likes: { work: 0.5, rest: 0.3, walk: 1.0 },
+  work: { place: 'meadow', hours: [12, 18] },
+  restPlace: 'frog',
   sleep: { window: [3, 11], urgeAt: 35, wakeAt: 90 },
+  onFire: { mode: 'watch', place: 'frog' },
 }

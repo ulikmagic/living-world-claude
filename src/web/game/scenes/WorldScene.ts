@@ -2,13 +2,15 @@ import Phaser from 'phaser'
 import { buildingTypes } from '../../../world/content/buildingTypes'
 import { propTypes } from '../../../world/content/propTypes'
 import type { WorldContent } from '../../../world/content/types/world'
+import { isBurning } from '../../../world/core/fire'
 import { sleepersIn } from '../../../world/core/sleep'
 import type { NpcState } from '../../../world/state/npc'
 import type { WorldState } from '../../../world/state/world'
 import { worldClient } from '../../shared/worldClient'
 import { NIGHT_COLOR, nightAlpha } from '../visuals/dayNight'
+import { FireEffect } from '../entities/FireEffect'
 import { NpcSprite } from '../entities/NpcSprite'
-import { TILE, groundTile } from '../visuals/index'
+import { TILE, groundTile, npcBadge } from '../visuals/index'
 
 const SIGN_DEPTH = 100_000
 const NIGHT_DEPTH = 90_000
@@ -20,6 +22,7 @@ export class WorldScene extends Phaser.Scene {
   /** «💤 n/2» над зданиями с кроватями. */
   private beds = new Map<string, Phaser.GameObjects.Text>()
   private night: Phaser.GameObjects.Rectangle | null = null
+  private fireEffect: { buildingId: string; effect: FireEffect } | null = null
 
   constructor() {
     super('world')
@@ -29,6 +32,7 @@ export class WorldScene extends Phaser.Scene {
     this.contentKey = ''
     this.npcs.clear()
     this.beds.clear()
+    this.fireEffect = null
     const unsubscribe = worldClient.subscribe(() => this.sync())
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -123,7 +127,7 @@ export class WorldScene extends Phaser.Scene {
       else this.npcs.set(def.id, sprite)
       // Новый спрайт (первая загрузка страницы) прячем сразу, остальные — плавно за такт.
       sprite.setIndoors(isIndoors(npc), existing ? worldClient.tickMs : 0)
-      sprite.setSleepingOutside(npc.action?.type === 'sleep' && npc.action.place === null)
+      sprite.setBadge(npcBadge(npc.action))
     }
     for (const [id, text] of this.beds) {
       const count = sleepersIn(state, id).length
@@ -131,6 +135,25 @@ export class WorldScene extends Phaser.Scene {
       text.setText(count > 0 ? `💤 ${count}/${beds}` : '')
     }
     this.night?.setFillStyle(NIGHT_COLOR, nightAlpha(state.minutes))
+    this.applyFire(content, state)
+  }
+
+  /** Огонь и дым над горящим зданием. Вкладка, открытая посреди пожара, получает эффект сразу. */
+  private applyFire(content: WorldContent, state: WorldState) {
+    const fire = state.fire
+    const building = fire && content.buildings.find((b) => b.id === fire.buildingId)
+    if (!fire || !building) {
+      this.fireEffect?.effect.destroy()
+      this.fireEffect = null
+      return
+    }
+    if (this.fireEffect?.buildingId !== fire.buildingId) {
+      this.fireEffect?.effect.destroy()
+      const { size } = buildingTypes[building.type]
+      const area = { x: building.pos.x * TILE, y: building.pos.y * TILE, w: size.w * TILE, h: size.h * TILE }
+      this.fireEffect = { buildingId: fire.buildingId, effect: new FireEffect(this, area) }
+    }
+    this.fireEffect.effect.setBurning(isBurning(fire))
   }
 
   /** Вписывает карту в холст; при достаточном месте масштаб целый, чтобы пиксели были ровными. */
@@ -145,13 +168,15 @@ export class WorldScene extends Phaser.Scene {
     camera.centerOn(width / 2, height / 2)
   }
 
-  /** В dev-режиме сцена доступна из консоли браузера: window.__LW__.npcs() (позиции и видимость), .beds() (подписи «💤 n/2»). */
+  /** В dev-режиме сцена доступна из консоли браузера: window.__LW__.npcs() (позиции и видимость), .beds() (подписи «💤 n/2»), .fire() (есть ли огонь и дым на сцене). */
   private exposeForDebugging() {
     if (!import.meta.env.DEV) return
     const debug = {
       scene: this,
       npcs: () => [...this.npcs].map(([id, s]) => ({ id, x: Math.round(s.x), y: Math.round(s.y), visible: s.visible })),
       beds: () => [...this.beds].map(([id, t]) => ({ id, text: t.text })),
+      fire: () => (this.fireEffect ? { building: this.fireEffect.buildingId, ...this.fireEffect.effect.status() } : null),
+      badges: () => [...this.npcs].map(([id, s]) => ({ id, badge: s.badgeText })),
     }
     ;(window as unknown as { __LW__: typeof debug }).__LW__ = debug
   }

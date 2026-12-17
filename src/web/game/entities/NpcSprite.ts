@@ -9,7 +9,7 @@ const feetOf = (tile: Vec2, offsetX: number) => ({ x: tile.x * TILE + TILE / 2 +
 /** NPC на карте: тень, анимированный спрайт и имя. Плавно идёт к тайлу, который пришёл с сервера. */
 export class NpcSprite extends Phaser.GameObjects.Container {
   private readonly figure: Phaser.GameObjects.Sprite
-  private readonly snore: Phaser.GameObjects.Text
+  private readonly badge: Phaser.GameObjects.Text
   private tile: Vec2
   private offsetX: number
   private walk: Phaser.Tweens.Tween | null = null
@@ -41,10 +41,15 @@ export class NpcSprite extends Phaser.GameObjects.Container {
         resolution: 4,
       })
       .setOrigin(0.5, 1)
-    this.snore = scene.add.text(0, -TILE - 10, '💤', { fontSize: '8px', resolution: 4 }).setOrigin(0.5, 1).setVisible(false)
-    this.add([shadow, this.figure, label, this.snore])
+    this.badge = scene.add.text(0, -TILE - 10, '', { fontSize: '8px', resolution: 4 }).setOrigin(0.5, 1).setVisible(false)
+    this.add([shadow, this.figure, label, this.badge])
     this.setDepth(this.y)
     scene.add.existing(this)
+  }
+
+  /** Текст значка над головой; '' — значка нет (для проверки из консоли). */
+  get badgeText() {
+    return this.badge.visible ? this.badge.text : ''
   }
 
   /** Спрятан ли NPC внутри здания (спит в доме). */
@@ -91,9 +96,10 @@ export class NpcSprite extends Phaser.GameObjects.Container {
     })
   }
 
-  /** «💤» над головой: спит на улице. */
-  setSleepingOutside(sleeping: boolean) {
-    this.snore.setVisible(sleeping)
+  /** Значок над головой («💤», «💦», …) или null. */
+  setBadge(emoji: string | null) {
+    if (emoji !== null && this.badge.text !== emoji) this.badge.setText(emoji)
+    this.badge.setVisible(emoji !== null)
   }
 
   private stand(facing: Direction) {

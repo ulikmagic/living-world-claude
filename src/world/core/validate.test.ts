@@ -30,13 +30,21 @@ describe('validateContent', () => {
     expect(errors.some((e) => e.includes('выходит за карту'))).toBe(true)
   })
 
-  it('находит неизвестное место в маршруте', () => {
+  it('находит неизвестное место работы и отдыха', () => {
     const [first, ...others] = village.npcs
-    const broken: WorldContent = {
-      ...village,
-      npcs: [{ ...first!, route: [{ place: 'nowhere', wait: 1 }] }, ...others],
-    }
-    expect(validateContent(broken).some((e) => e.includes('nowhere'))).toBe(true)
+    const brokenWork: WorldContent = { ...village, npcs: [{ ...first!, work: { place: 'nowhere', hours: [8, 12] } }, ...others] }
+    expect(validateContent(brokenWork).some((e) => e.includes('nowhere'))).toBe(true)
+    const brokenRest: WorldContent = { ...village, npcs: [{ ...first!, restPlace: 'nowhere' }, ...others] }
+    expect(validateContent(brokenRest).some((e) => e.includes('nowhere'))).toBe(true)
+  })
+
+  it('находит неверные часы работы и склонности', () => {
+    const [first, ...others] = village.npcs
+    const content = (patch: Partial<typeof first>): WorldContent => ({ ...village, npcs: [{ ...first!, ...patch }, ...others] })
+    expect(validateContent(content({ work: { place: 'bakery', hours: [8, 25] } })).some((e) => e.includes('рабочие часы'))).toBe(true)
+    expect(validateContent(content({ work: { place: 'bakery', hours: [12, 8] } })).some((e) => e.includes('рабочие часы'))).toBe(true)
+    expect(validateContent(content({ likes: { work: 0, rest: 0, walk: 0 } })).some((e) => e.includes('склонности'))).toBe(true)
+    expect(validateContent(content({ likes: { work: -1, rest: 1, walk: 1 } })).some((e) => e.includes('склонности'))).toBe(true)
   })
 
   it('находит дом без кроватей', () => {

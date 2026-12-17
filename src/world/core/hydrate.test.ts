@@ -46,6 +46,50 @@ describe('hydrate', () => {
     expect(state.npcs.vera!.action).toEqual({ type: 'sleep', place: 'house' })
   })
 
+  it('занятие в пути: та же цель и причина, путь перестроен; на месте остаётся как есть', () => {
+    const saved = advanced(5)
+    const target = placePosition(village, 'bakery')!
+    const pos = { ...saved.npcs.anna!.pos }
+    saved.npcs.anna!.action = { type: 'activity', kind: 'work', place: 'bakery', target, path: [{ x: 99, y: 99 }], ticksLeft: 33, reason: 'bored' }
+    saved.npcs.boris!.action = { type: 'activity', kind: 'rest', place: 'meadow', target: placePosition(village, 'meadow')!, path: [], ticksLeft: 7, reason: 'tired' }
+    const state = hydrate(ctx, saved)
+    const anna = state.npcs.anna!.action
+    expect(anna).toMatchObject({ type: 'activity', kind: 'work', target, ticksLeft: 33, reason: 'bored' })
+    expect(anna?.type === 'activity' && anna.path.at(-1)).toEqual(target)
+    expect(state.npcs.anna!.pos).toEqual(pos)
+    expect(state.npcs.boris!.action).toMatchObject({ kind: 'rest', ticksLeft: 7, reason: 'tired', path: [] })
+  })
+
+  it('занятие с недостижимой целью сбрасывается', () => {
+    const saved = advanced(5)
+    const inside = village.buildings.find((b) => b.id === 'house')!.pos // тайл под зданием непроходим
+    saved.npcs.anna!.action = { type: 'activity', kind: 'walk', place: null, target: inside, path: [{ x: 1, y: 1 }], ticksLeft: 5, reason: 'whim' }
+    expect(hydrate(ctx, saved).npcs.anna!.action).toBeNull()
+  })
+
+  it('зерно: новый мир берёт переданное, сохранённый — своё, старое сохранение без зерна — 0', () => {
+    expect(hydrate(ctx, null, 42).seed).toBe(42)
+    expect(hydrate(ctx, null).seed).toBe(0)
+    const saved = advanced(5)
+    saved.seed = 7
+    expect(hydrate(ctx, saved, 42).seed).toBe(7)
+    delete (saved as Partial<WorldState>).seed
+    expect(hydrate(ctx, saved, 42).seed).toBe(0)
+  })
+
+  it('старое сохранение с routeIndex и без lastActivity загружается', () => {
+    const saved = advanced(37)
+    for (const npc of Object.values(saved.npcs)) {
+      ;(npc as unknown as { routeIndex: number }).routeIndex = 2
+      delete (npc as Partial<NpcState>).lastActivity
+    }
+    const state = hydrate(ctx, saved)
+    for (const npc of Object.values(state.npcs)) {
+      expect(npc.lastActivity).toBeNull()
+      expect('routeIndex' in npc).toBe(false)
+    }
+  })
+
   it('сон на улице переживает перезапуск', () => {
     const saved = advanced(5)
     saved.npcs.anna!.action = { type: 'sleep', place: null }
@@ -96,11 +140,56 @@ describe('hydrate', () => {
     expect(state.npcs.boris!.action).toBeNull()
   })
 
+  describe('пожар', () => {
+    const fire = (left: number, extra = {}) => ({ buildingId: 'bakery', left, smokeLeft: balance.fire.smokeTicks, noticedBy: ['anna', 'boris'], helpedBy: ['anna'], ...extra })
+
+    it('сохранение без поля fire: пожара нет, мир не сбрасывается', () => {
+      const saved = advanced(37)
+      delete (saved as Partial<WorldState>).fire
+      const state = hydrate(ctx, saved)
+      expect(state.fire).toBeNull()
+      expect(state.tick).toBe(37)
+    })
+
+    it('перезапуск посреди огня: пожар цел, идущие перепланируются, стоящие продолжают реакцию', () => {
+      const saved = advanced(5)
+      saved.fire = fire(90)
+      saved.npcs.anna!.action = { type: 'reactToFire', mode: 'fight' }
+      saved.npcs.boris!.action = { type: 'walkTo', place: 'tavern', path: [{ x: 1, y: 1 }], purpose: 'hide' }
+      const state = hydrate(ctx, saved)
+      expect(state.fire).toEqual(fire(90))
+      expect(state.npcs.anna!.action).toEqual({ type: 'reactToFire', mode: 'fight' })
+      expect(state.npcs.boris!.action).toBeNull()
+    })
+
+    it('перезапуск посреди дыма: дым остаётся', () => {
+      const saved = advanced(5)
+      saved.fire = fire(0, { smokeLeft: 7 })
+      expect(hydrate(ctx, saved).fire).toEqual(fire(0, { smokeLeft: 7 }))
+    })
+
+    it('пожар в удалённом здании отброшен', () => {
+      const saved = advanced(5)
+      saved.fire = fire(90, { buildingId: 'forge' })
+      expect(hydrate(ctx, saved).fire).toBeNull()
+    })
+
+    it('реакция без огня сброшена (и в дыму, и вовсе без пожара)', () => {
+      const saved = advanced(5)
+      saved.npcs.anna!.action = { type: 'reactToFire', mode: 'fight' }
+      saved.npcs.vera!.action = { type: 'reactToFire', mode: 'watch' }
+      saved.fire = fire(0)
+      expect(hydrate(ctx, saved).npcs.anna!.action).toBeNull()
+      saved.fire = null
+      expect(hydrate(ctx, saved).npcs.vera!.action).toBeNull()
+    })
+  })
+
   it('новый NPC из контента появляется, удалённый — исчезает', () => {
     const saved = advanced(5)
     const content: WorldContent = {
       ...village,
-      npcs: [...village.npcs.filter((n) => n.id !== 'boris'), { id: 'gleb', name: 'Глеб', look: 'samuraiBlue', homeId: 'bakery', route: [{ place: 'frog', wait: 5 }], sleep: { window: null, urgeAt: 20, wakeAt: 70 } }],
+      npcs: [...village.npcs.filter((n) => n.id !== 'boris'), { id: 'gleb', name: 'Глеб', look: 'samuraiBlue', homeId: 'bakery', likes: { work: 1, rest: 1, walk: 1 }, work: { place: 'frog', hours: [8, 12] }, restPlace: 'frog', sleep: { window: null, urgeAt: 20, wakeAt: 70 }, onFire: { mode: 'watch', place: 'frog' } }],
     }
     const state = hydrate(createContext(content, 2), saved)
     expect(state.npcs.boris).toBeUndefined()

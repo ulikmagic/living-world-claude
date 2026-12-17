@@ -1,10 +1,10 @@
 import type { WorldContent } from '../world/content/types/world'
 import type { WorldLoop } from './loop'
 
-/** Что нужно маршрутам: контент, живой мир и длина такта. */
+/** Что нужно маршрутам API: контент, живой мир и длина такта. */
 export type WorldDeps = {
   content: WorldContent
-  world: Pick<WorldLoop, 'state' | 'subscribe'>
+  world: Pick<WorldLoop, 'state' | 'subscribe' | 'apply'>
   tickMs: number
 }
 

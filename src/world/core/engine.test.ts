@@ -29,7 +29,7 @@ describe('step', () => {
     expect(before).toEqual(copy)
   })
 
-  it('Анна доходит до пекарни — первого места своего маршрута', () => {
+  it('Анна доходит до пекарни — места работы', () => {
     const bakery = placePosition(village, 'bakery')!
     let state = hydrate(ctx, null)
     let arrivedAt = -1

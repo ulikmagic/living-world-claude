@@ -17,7 +17,7 @@ if (errors.length > 0) {
 
 const ctx = createContext(village, config.minutesPerTick)
 const storage = openStorage(config.dbPath)
-const loop = createLoop(hydrate(ctx, storage.load()), ctx, config.tickMs)
+const loop = createLoop(hydrate(ctx, storage.load(), Math.floor(Math.random() * 2 ** 32)), ctx, config.tickMs)
 loop.subscribe(autosave(storage, config.autosaveEveryTicks))
 loop.start()
 
