@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import type Phaser from 'phaser'
 import { onMounted, onUnmounted, ref } from 'vue'
+import { NPC_CLICK } from '../shared/talkable'
 import { createGame } from './createGame'
 
+const emit = defineEmits<{ npcClick: [id: string] }>()
 const host = ref<HTMLDivElement>()
 let game: Phaser.Game | undefined
 
 onMounted(() => {
-  if (host.value) game = createGame(host.value)
+  if (!host.value) return
+  game = createGame(host.value)
+  game.events.on(NPC_CLICK, (id: string) => emit('npcClick', id))
 })
 onUnmounted(() => game?.destroy(true))
 </script>

@@ -41,6 +41,7 @@ Living World — экспериментальная браузерная 2D-иг
 - `npx vitest run src/world/core/engine.test.ts` — один файл тестов.
 - `npm run world:reset` — стереть сохранённый мир (сначала остановить сервер).
 - `curl -s localhost:3001/api/world` — контент и состояние мира в JSON.
+- `npm run llm:smoke` — проверка связи с Claude API: реплика Анны, токены, стоимость (ключ в `.env`).
 
 ## 5. Documentation Map — карта документов
 

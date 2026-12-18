@@ -9,4 +9,13 @@ export const config = {
   minutesPerTick: balance.time.minutesPerTick,
   autosaveEveryTicks: balance.storage.autosaveEveryTicks,
   dbPath: 'data/world.db',
+  talk: {
+    /** Запросов к модели в час на процесс сервера (защита расходов). */
+    perHour: 60,
+    /** Откуда браузер может говорить с NPC: только свой dev-клиент. */
+    allowedOrigins: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    maxMessageChars: 300,
+    maxHistoryTurns: 6,
+    maxHistoryTurnChars: 600,
+  },
 }

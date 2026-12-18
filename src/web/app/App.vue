@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import GameCanvas from '../game/GameCanvas.vue'
+import { ref } from 'vue'
+import DialogPanel from '../features/dialog/DialogPanel.vue'
 import SidePanel from '../features/hud/SidePanel.vue'
+import GameCanvas from '../game/GameCanvas.vue'
+
+/** С кем открыт разговор; закрытие окна стирает его (DialogPanel размонтируется). */
+const talkingTo = ref<string | null>(null)
 </script>
 
 <template>
   <div class="layout">
     <main class="stage">
-      <GameCanvas />
+      <GameCanvas @npc-click="talkingTo = $event" />
+      <DialogPanel v-if="talkingTo" :key="talkingTo" :npc-id="talkingTo" @close="talkingTo = null" />
     </main>
     <SidePanel />
   </div>
@@ -36,6 +42,7 @@ body {
   box-sizing: border-box;
 }
 .stage {
+  position: relative;
   min-width: 0;
   min-height: 0;
 }

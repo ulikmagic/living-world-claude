@@ -4,6 +4,7 @@ import { createContext } from '../world/core/engine'
 import { hydrate } from '../world/core/hydrate'
 import { validateContent } from '../world/core/validate'
 import { createApp } from './app'
+import { createClaudeTalker } from './llm/talker'
 import { config } from './config'
 import { createLoop } from './loop'
 import { openStorage } from './storage'
@@ -21,8 +22,11 @@ const loop = createLoop(hydrate(ctx, storage.load(), Math.floor(Math.random() * 
 loop.subscribe(autosave(storage, config.autosaveEveryTicks))
 loop.start()
 
+const talker = process.env.ANTHROPIC_API_KEY ? createClaudeTalker() : null
+if (!talker) console.warn('ANTHROPIC_API_KEY не задан: мир работает, разговоры с NPC отключены')
+
 const server = serve(
-  { fetch: createApp(village, loop, { tickMs: config.tickMs }).fetch, hostname: config.host, port: config.port },
+  { fetch: createApp(village, loop, { tickMs: config.tickMs, talker }).fetch, hostname: config.host, port: config.port },
   (info) => console.log(`Living World API: http://${config.host}:${info.port} (такт ${loop.state.tick})`),
 )
 

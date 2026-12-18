@@ -23,6 +23,7 @@ export class NpcSprite extends Phaser.GameObjects.Container {
     tile: Vec2,
     facing: Direction,
     offsetX = 0,
+    onClick?: () => void,
   ) {
     const feet = feetOf(tile, offsetX)
     super(scene, feet.x, feet.y)
@@ -43,6 +44,8 @@ export class NpcSprite extends Phaser.GameObjects.Container {
       .setOrigin(0.5, 1)
     this.badge = scene.add.text(0, -TILE - 10, '', { fontSize: '8px', resolution: 4 }).setOrigin(0.5, 1).setVisible(false)
     this.add([shadow, this.figure, label, this.badge])
+    // Кликабельны только те, с кем можно говорить; клик ловит сам спрайт, а не весь контейнер.
+    if (onClick) this.figure.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.POINTER_UP, onClick)
     this.setDepth(this.y)
     scene.add.existing(this)
   }

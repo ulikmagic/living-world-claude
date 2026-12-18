@@ -4,6 +4,9 @@ import type { WorldState } from '../../world/state/world'
 
 export type ConnectionStatus = 'connecting' | 'live' | 'offline'
 
+export type DialogTurn = { role: 'user' | 'npc'; text: string }
+export type TalkResult = { ok: true; reply: string } | { ok: false; error: string }
+
 type Snapshot = { content: WorldContent; state: WorldState; tickMs: number }
 
 /** JSON из SSE-события. Приведение нужно, потому что файл проверяется и без DOM-типов (из теста). */
@@ -68,6 +71,22 @@ export class WorldClient {
       return res.status === 202
     } catch {
       return false
+    }
+  }
+
+  /** Реплика игроку от NPC. Ошибка — код сервера (`asleep`, `busy`, `limit`, `llm-off`, `llm-failed`…) или `network`. */
+  async talk(npcId: string, message: string, history: DialogTurn[]): Promise<TalkResult> {
+    try {
+      const res = await fetch(`/api/npcs/${encodeURIComponent(npcId)}/talk`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message, history }),
+      })
+      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string }
+      if (res.ok && typeof body.reply === 'string') return { ok: true, reply: body.reply }
+      return { ok: false, error: body.error ?? 'network' }
+    } catch {
+      return { ok: false, error: 'network' }
     }
   }
 

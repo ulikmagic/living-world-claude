@@ -6,6 +6,7 @@ import { isBurning } from '../../../world/core/fire'
 import { sleepersIn } from '../../../world/core/sleep'
 import type { NpcState } from '../../../world/state/npc'
 import type { WorldState } from '../../../world/state/world'
+import { NPC_CLICK, isTalkable } from '../../shared/talkable'
 import { worldClient } from '../../shared/worldClient'
 import { NIGHT_COLOR, nightAlpha } from '../visuals/dayNight'
 import { FireEffect } from '../entities/FireEffect'
@@ -122,7 +123,7 @@ export class WorldScene extends Phaser.Scene {
       const group = onTile.get(`${npc.pos.x},${npc.pos.y}`) ?? [def.id]
       const offsetX = (group.indexOf(def.id) - (group.length - 1) / 2) * 7
       const existing = this.npcs.get(def.id)
-      const sprite = existing ?? new NpcSprite(this, def.look, def.name, npc.pos, npc.facing, offsetX)
+      const sprite = existing ?? new NpcSprite(this, def.look, def.name, npc.pos, npc.facing, offsetX, isTalkable(def.id) ? () => this.game.events.emit(NPC_CLICK, def.id) : undefined)
       if (existing) sprite.goTo(npc.pos, npc.facing, worldClient.tickMs, offsetX)
       else this.npcs.set(def.id, sprite)
       // Новый спрайт (первая загрузка страницы) прячем сразу, остальные — плавно за такт.
